@@ -1,0 +1,63 @@
+# {{ ansible_managed }}
+global:
+  scrape_interval: {{ prometheus.scrape_interval }}
+  evaluation_interval: {{ prometheus.evaluation_interval }}
+  external_labels:
+    cluster: "{{ prometheus.external_labels.cluster }}"
+    environment: "{{ prometheus.external_labels.environment }}"
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node_exporter
+    static_configs:
+      - targets: ["node_exporter:9100"]
+
+{% for job in ['proxmox', 'esxi', 'network', 'cisco', 'aruba', 'mikrotik', 'fortigate'] %}
+  - job_name: snmp_{{ job }}
+    metrics_path: /snmp
+    params:
+      module: [{{ snmp_exporter_modules[job] | default('if_mib') }}]
+      auth: [{{ snmp_exporter_auth_name | default('customer_v3') }}]
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/{{ job }}.yml"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: snmp_exporter:9116
+
+{% endfor %}
+  - job_name: linux_vms
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/linux_vms.yml"]
+
+  - job_name: windows_vms
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/windows_vms.yml"]
+
+  - job_name: blackbox_http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/blackbox_http.yml"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox_exporter:9115

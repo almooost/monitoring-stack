@@ -1,0 +1,99 @@
+---
+- name: Validate required Semaphore secrets
+  ansible.builtin.assert:
+    that:
+      - vault_semaphore_db_password is defined
+      - vault_semaphore_admin_password is defined
+      - vault_semaphore_access_key_encryption is defined
+    fail_msg: "Define vault_semaphore_* secrets (see roles/semaphore/defaults/main.yml)"
+
+- name: Create Semaphore directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ semaphore_base_path }}"
+    - "{{ semaphore_base_path }}/db"
+    - "{{ semaphore_base_path }}/config"
+    - "{{ semaphore_base_path }}/tmp"
+
+- name: Allow Semaphore to write its configuration and task workspace
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "1001"
+    group: "0"
+    mode: "0700"
+  loop:
+    - "{{ semaphore_base_path }}/config"
+    - "{{ semaphore_base_path }}/tmp"
+
+- name: Create Semaphore network
+  community.docker.docker_network:
+    name: "{{ semaphore_network_name }}"
+
+- name: Pull Semaphore images
+  community.docker.docker_image:
+    name: "{{ item }}"
+    source: pull
+  loop:
+    - "{{ images.semaphore }}"
+    - "{{ images.semaphore_db }}"
+
+- name: Start Semaphore database
+  community.docker.docker_container:
+    name: semaphore_db
+    image: "{{ images.semaphore_db }}"
+    state: started
+    restart_policy: "{{ docker_restart_policy }}"
+    networks:
+      - name: "{{ semaphore_network_name }}"
+    volumes:
+      - "{{ semaphore_base_path }}/db:/var/lib/postgresql/data"
+    env:
+      POSTGRES_DB: "{{ semaphore_db_name }}"
+      POSTGRES_USER: "{{ semaphore_db_user }}"
+      POSTGRES_PASSWORD: "{{ vault_semaphore_db_password }}"
+    memory: "{{ semaphore_db_memory }}"
+  no_log: true
+
+- name: Start Semaphore
+  community.docker.docker_container:
+    name: semaphore
+    image: "{{ images.semaphore }}"
+    state: started
+    restart_policy: "{{ docker_restart_policy }}"
+    networks:
+      - name: "{{ semaphore_network_name }}"
+    ports:
+      - "{{ semaphore_port }}:3000"
+    volumes:
+      - "{{ semaphore_base_path }}/config:/etc/semaphore"
+      - "{{ semaphore_base_path }}/tmp:/tmp/semaphore"
+    env:
+      SEMAPHORE_DB_DIALECT: postgres
+      SEMAPHORE_DB_HOST: semaphore_db
+      SEMAPHORE_DB_PORT: "5432"
+      SEMAPHORE_DB: "{{ semaphore_db_name }}"
+      SEMAPHORE_DB_USER: "{{ semaphore_db_user }}"
+      SEMAPHORE_DB_PASS: "{{ vault_semaphore_db_password }}"
+      SEMAPHORE_ADMIN: "{{ semaphore_admin_user }}"
+      SEMAPHORE_ADMIN_NAME: "{{ semaphore_admin_name }}"
+      SEMAPHORE_ADMIN_EMAIL: "{{ semaphore_admin_email }}"
+      SEMAPHORE_ADMIN_PASSWORD: "{{ vault_semaphore_admin_password }}"
+      SEMAPHORE_ACCESS_KEY_ENCRYPTION: "{{ vault_semaphore_access_key_encryption }}"
+      SEMAPHORE_PLAYBOOK_PATH: /tmp/semaphore/
+      TZ: "{{ timezone | default('UTC') }}"
+    memory: "{{ semaphore_memory }}"
+  no_log: true
+
+- name: Wait for Semaphore API
+  ansible.builtin.uri:
+    url: "http://localhost:{{ semaphore_port }}/api/ping"
+    return_content: true
+  register: semaphore_ping
+  until: semaphore_ping.status == 200
+  retries: 20
+  delay: 5
+  when: not ansible_check_mode

@@ -1,0 +1,31 @@
+---
+# Target groups: each key becomes targets/<key>.yml and a scrape job (see prometheus.yml.j2).
+# Entry format: { target: "host:port", labels: { ... } }
+proxmox_targets: []      # scraped through snmp_exporter
+esxi_targets: []         # scraped through snmp_exporter
+network_targets: []      # scraped through snmp_exporter
+cisco_targets: []
+aruba_targets: []
+mikrotik_targets: []
+fortigate_targets: []
+linux_vm_targets: []     # node_exporter
+windows_vm_targets: []   # windows_exporter
+blackbox_http_targets: [] # blackbox_exporter http_2xx probes
+
+prometheus_target_groups:
+  proxmox: "{{ proxmox_targets }}"
+  esxi: "{{ esxi_targets }}"
+  network: "{{ network_targets }}"
+  cisco: "{{ cisco_targets }}"
+  aruba: "{{ aruba_targets }}"
+  mikrotik: "{{ mikrotik_targets }}"
+  fortigate: "{{ fortigate_targets }}"
+  linux_vms: "{{ linux_vm_targets }}"
+  windows_vms: "{{ windows_vm_targets }}"
+  blackbox_http: "{{ blackbox_http_targets }}"
+
+prometheus_alert_rule_sets:
+  - proxmox
+  - esxi
+  - network
+  - system

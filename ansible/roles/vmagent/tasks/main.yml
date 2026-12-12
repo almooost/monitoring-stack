@@ -1,28 +1,23 @@
 ---
 - name: Create vmagent configuration
-  template:
+  ansible.builtin.template:
     src: vmagent_config.yml.j2
     dest: "{{ volume_base_path }}/vmagent/vmagent_config.yml"
-    owner: root
-    group: root
-    mode: '0644'
-
-- name: Create vmagent directory
-  file:
-    path: "{{ volume_base_path }}/vmagent"
-    state: directory
-    mode: '0755'
+    mode: "0644"
+  register: vmagent_config_result
 
 - name: Pull vmagent image
-  docker_image:
-    name: victoriametrics/vmagent:latest
-    state: present
+  community.docker.docker_image:
+    name: "{{ images.vmagent }}"
+    source: pull
 
+# Only alerts and heartbeat are forwarded (see vmagent_config.yml.j2)
 - name: Start vmagent container
-  docker_container:
+  community.docker.docker_container:
     name: vmagent
-    image: victoriametrics/vmagent:latest
+    image: "{{ images.vmagent }}"
     state: started
+    restart: "{{ vmagent_config_result.changed }}"
     restart_policy: "{{ docker_restart_policy }}"
     networks:
       - name: "{{ network_name }}"
@@ -30,15 +25,17 @@
       - "{{ volume_base_path }}/vmagent/vmagent_config.yml:/etc/vmagent/vmagent.yml:ro"
       - "{{ volume_base_path }}/vmagent/data:/vmagent-data"
     ports:
-      - "8429:8429"
+      - "{{ ports.vmagent }}:8429"
     env:
-      - "VMAGENT_remoteWrite_url={{ vmagent_pushgateway_url }}"
-      - "VMAGENT_remoteWrite_basicAuth_username={{ vmagent_http_auth_username }}"
-      - "VMAGENT_remoteWrite_basicAuth_password={{ vmagent_http_auth_password }}"
+      VM_remoteWrite_basicAuth_password: "{{ vmagent_http_auth_password }}"
     command:
+      - "-envflag.enable"
+      - "-envflag.prefix=VM_"
       - "-promscrape.config=/etc/vmagent/vmagent.yml"
       - "-remoteWrite.url={{ vmagent_pushgateway_url }}"
       - "-remoteWrite.basicAuth.username={{ vmagent_http_auth_username }}"
-      - "-remoteWrite.basicAuth.password={{ vmagent_http_auth_password }}"
+      - "-remoteWrite.tmpDataPath=/vmagent-data"
+      - "-remoteWrite.label=customer={{ customer_name }}"
     memory: "{{ resource_limits.vmagent.memory }}"
-    cpus: "{{ resource_limits.vmagent.cpus }}"
+    cpus: "{{ resource_limits.vmagent.cpus | float }}"
+  no_log: true

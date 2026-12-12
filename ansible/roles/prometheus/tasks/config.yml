@@ -1,0 +1,24 @@
+---
+- name: Create Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ volume_base_path }}/prometheus/prometheus.yml"
+    mode: "0644"
+    backup: true
+  register: prometheus_config_result
+
+- name: Create target files
+  ansible.builtin.template:
+    src: "targets.yml.j2"
+    dest: "{{ volume_base_path }}/prometheus/targets/{{ item.key }}.yml"
+    mode: "0644"
+  loop: "{{ prometheus_target_groups | dict2items }}"
+  register: prometheus_targets_result
+
+- name: Create alert rule files
+  ansible.builtin.template:
+    src: "alert_rules_{{ item }}.yml.j2"
+    dest: "{{ volume_base_path }}/prometheus/rules/{{ item }}.yml"
+    mode: "0644"
+  loop: "{{ prometheus_alert_rule_sets }}"
+  register: prometheus_rules_result

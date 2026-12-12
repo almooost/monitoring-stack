@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+{% for t in item.value %}
+- targets: [{{ t.target | string | to_json }}]
+{% if t.labels | default({}) %}
+  labels:
+{% for k, v in t.labels.items() %}
+    {{ k | to_json }}: {{ v | string | to_json }}
+{% endfor %}
+{% endif %}
+{% else %}
+[]
+{% endfor %}

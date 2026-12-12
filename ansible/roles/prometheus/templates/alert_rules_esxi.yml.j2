@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+groups:
+  - name: esxi
+    rules:
+      - alert: EsxiHostUnreachable
+        expr: up{job="snmp_esxi"} == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "ESXi host {% raw %}{{ $labels.instance }}{% endraw %} is unreachable via SNMP"

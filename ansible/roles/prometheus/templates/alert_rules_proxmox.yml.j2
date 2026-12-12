@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+groups:
+  - name: proxmox
+    rules:
+      - alert: ProxmoxHostUnreachable
+        expr: up{job="snmp_proxmox"} == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Proxmox host {% raw %}{{ $labels.instance }}{% endraw %} is unreachable via SNMP"

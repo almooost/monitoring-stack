@@ -1,0 +1,15 @@
+---
+semaphore_base_path: "{{ volume_base_path }}/semaphore"
+semaphore_port: 3001
+semaphore_network_name: semaphore
+semaphore_db_name: semaphore
+semaphore_db_user: semaphore
+semaphore_admin_user: admin
+semaphore_admin_name: Administrator
+semaphore_admin_email: admin@localhost
+semaphore_memory: 1g
+semaphore_db_memory: 512m
+
+# Required secrets (store in Ansible Vault):
+#   vault_semaphore_db_password, vault_semaphore_admin_password,
+#   vault_semaphore_access_key_encryption   (generate: head -c32 /dev/urandom | base64)

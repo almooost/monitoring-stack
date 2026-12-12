@@ -1,50 +1,66 @@
 ---
-- name: Create Grafana configuration
-  template:
-    src: grafana.ini.j2
-    dest: "{{ volume_base_path }}/grafana/grafana.ini"
-    owner: root
-    group: root
-    mode: '0644'
-
 - name: Create Grafana provisioning directories
-  file:
+  ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: '0755'
+    mode: "0755"
   loop:
     - "{{ volume_base_path }}/grafana/provisioning"
     - "{{ volume_base_path }}/grafana/provisioning/dashboards"
     - "{{ volume_base_path }}/grafana/provisioning/datasources"
+    - "{{ volume_base_path }}/grafana/dashboards"
+
+- name: Create Grafana configuration
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: "{{ volume_base_path }}/grafana/grafana.ini"
+    mode: "0644"
+  register: grafana_config_result
 
 - name: Create Grafana datasource configuration
-  template:
+  ansible.builtin.template:
     src: grafana_datasource.yml.j2
     dest: "{{ volume_base_path }}/grafana/provisioning/datasources/prometheus.yml"
-    owner: root
-    group: root
-    mode: '0644'
+    mode: "0644"
+  register: grafana_ds_result
+
+- name: Provision dashboard provider
+  ansible.builtin.copy:
+    src: dashboards.yml
+    dest: "{{ volume_base_path }}/grafana/provisioning/dashboards/dashboards.yml"
+    mode: "0644"
+  register: grafana_provider_result
+
+- name: Install local monitoring dashboard
+  ansible.builtin.copy:
+    src: local-monitoring.json
+    dest: "{{ volume_base_path }}/grafana/dashboards/local-monitoring.json"
+    mode: "0644"
 
 - name: Pull Grafana image
-  docker_image:
-    name: grafana/grafana:latest
-    state: present
+  community.docker.docker_image:
+    name: "{{ images.grafana }}"
+    source: pull
 
 - name: Start Grafana container
-  docker_container:
+  community.docker.docker_container:
     name: grafana
-    image: grafana/grafana:latest
+    image: "{{ images.grafana }}"
     state: started
+    restart: "{{ grafana_config_result.changed or grafana_ds_result.changed or grafana_provider_result.changed }}"
     restart_policy: "{{ docker_restart_policy }}"
     networks:
       - name: "{{ network_name }}"
     volumes:
       - "{{ volume_base_path }}/grafana/grafana.ini:/etc/grafana/grafana.ini:ro"
       - "{{ volume_base_path }}/grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "{{ volume_base_path }}/grafana/dashboards:/var/lib/grafana/dashboards:ro"
       - "{{ volume_base_path }}/grafana/data:/var/lib/grafana"
     ports:
-      - "3000:3000"
+      - "{{ ports.grafana }}:3000"
     env:
-      - "GF_SECURITY_ADMIN_PASSWORD={{ grafana.admin_password }}"
+      GF_SECURITY_ADMIN_USER: "{{ grafana.admin_user }}"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ grafana.admin_password }}"
     memory: "{{ resource_limits.grafana.memory }}"
-    cpus: "{{ resource_limits.grafana.cpus }}"
+    cpus: "{{ resource_limits.grafana.cpus | float }}"
+  no_log: true

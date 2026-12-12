@@ -1,0 +1,76 @@
+{
+  "uid": "local-monitoring",
+  "title": "Local monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+        "query": "label_values(up, job)",
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {"text": "All", "value": "$__all"}
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+        "query": "label_values(up{job=~\"$job\"}, instance)",
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {"text": "All", "value": "$__all"}
+      },
+      {
+        "name": "metric",
+        "label": "Metric",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+        "query": "label_values({__name__=~\".+\",job=~\"$job\",instance=~\"$instance\"}, __name__)",
+        "refresh": 1,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Target availability",
+      "type": "stat",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+      "targets": [{"refId": "A", "expr": "up{job=~\"$job\",instance=~\"$instance\"}", "legendFormat": "{{job}} {{instance}}"}],
+      "fieldConfig": {"defaults": {"min": 0, "max": 1, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "title": "Metric browser: $metric",
+      "description": "Choose a job, instance and metric to view any locally scraped Prometheus time series. Counter values are raw; use Grafana Explore for rate and custom PromQL.",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+      "targets": [{"refId": "A", "expr": "{__name__=\"$metric\",job=~\"$job\",instance=~\"$instance\"}", "legendFormat": "__auto"}],
+      "fieldConfig": {"defaults": {}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "title": "Network interface traffic (bytes/s)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 13, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "rate(ifHCInOctets{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])", "legendFormat": "{{instance}} {{ifName}} in"},
+        {"refId": "B", "expr": "rate(ifHCOutOctets{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])", "legendFormat": "{{instance}} {{ifName}} out"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "Bps"}, "overrides": []}
+    }
+  ]
+}

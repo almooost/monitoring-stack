@@ -1,0 +1,71 @@
+---
+- name: Check Proxmox backup tasks and guest snapshots
+  hosts: proxmox_hosts
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Validate guest selection and thresholds
+      ansible.builtin.assert:
+        that:
+          - proxmox_check_guests is defined
+          - proxmox_check_guests | length > 0
+          - (proxmox_backup_max_age_hours | default(48) | float) > 0
+          - (proxmox_snapshot_max_age_days | default(7) | float) > 0
+        fail_msg: "Set proxmox_check_guests to a nonempty list and use positive age thresholds."
+
+    - name: Validate each guest
+      ansible.builtin.assert:
+        that:
+          - item.type in ['qemu', 'lxc']
+          - item.vmid | string is match('^[0-9]+$')
+      loop: "{{ proxmox_check_guests }}"
+
+    - name: Read latest backup task
+      ansible.builtin.uri:
+        url: "{{ proxmox_api_url | default('https://' ~ (ansible_host | default(inventory_hostname)) ~ ':8006/api2/json') }}/nodes/{{ proxmox_node_name | default(inventory_hostname) | urlencode }}/tasks?typefilter=vzdump&limit=1"
+        headers:
+          Authorization: "PVEAPIToken={{ vault_proxmox_api_user }}!{{ vault_proxmox_api_token_id }}={{ vault_proxmox_api_token_secret }}"
+        validate_certs: "{{ proxmox_validate_certs | default(true) }}"
+        return_content: true
+      register: backup_tasks
+      no_log: true
+
+    - name: Require a recent successful backup task
+      ansible.builtin.assert:
+        that:
+          - backup_tasks.json.data | length > 0
+          - backup_tasks.json.data[0].status | default('') == 'OK'
+          - backup_tasks.json.data[0].endtime | default(0) | int >= (now(utc=true).timestamp() | int - (proxmox_backup_max_age_hours | default(48) | float * 3600))
+        fail_msg: "Latest vzdump task on {{ inventory_hostname }} is missing, running, failed, or older than the configured maximum."
+        success_msg: "Latest vzdump task on {{ inventory_hostname }} succeeded within the configured maximum age."
+
+    - name: Read snapshot lists
+      ansible.builtin.uri:
+        url: "{{ proxmox_api_url | default('https://' ~ (ansible_host | default(inventory_hostname)) ~ ':8006/api2/json') }}/nodes/{{ proxmox_node_name | default(inventory_hostname) | urlencode }}/{{ item.type }}/{{ item.vmid }}/snapshot"
+        headers:
+          Authorization: "PVEAPIToken={{ vault_proxmox_api_user }}!{{ vault_proxmox_api_token_id }}={{ vault_proxmox_api_token_secret }}"
+        validate_certs: "{{ proxmox_validate_certs | default(true) }}"
+        return_content: true
+      loop: "{{ proxmox_check_guests }}"
+      loop_control:
+        label: "{{ item.type }}/{{ item.vmid }}"
+      register: snapshot_lists
+      no_log: true
+
+    - name: Report snapshot names and creation times
+      ansible.builtin.debug:
+        msg: "{{ item.item.type }}/{{ item.item.vmid }} snapshots: {{ item.json.data | rejectattr('name', 'equalto', 'current') | list }}"
+      loop: "{{ snapshot_lists.results }}"
+      loop_control:
+        label: "{{ item.item.type }}/{{ item.item.vmid }}"
+
+    - name: Check snapshot ages
+      ansible.builtin.assert:
+        that:
+          - item.1.snaptime is defined
+          - item.1.snaptime | int >= (now(utc=true).timestamp() | int - (proxmox_snapshot_max_age_days | default(7) | float * 86400))
+        fail_msg: "Snapshot {{ item.1.name }} on {{ item.0.item.type }}/{{ item.0.item.vmid }} is too old or has no creation time."
+      loop: "{{ snapshot_lists.results | subelements('json.data') }}"
+      loop_control:
+        label: "{{ item.0.item.type }}/{{ item.0.item.vmid }}: {{ item.1.name }}"
+      when: item.1.name != 'current'

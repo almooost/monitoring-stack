@@ -12,13 +12,12 @@
     name: prometheus
     image: "{{ images.prometheus }}"
     state: started
+    restart: "{{ prometheus_config_result.changed or prometheus_rules_result.changed }}"
     restart_policy: "{{ docker_restart_policy }}"
     networks:
       - name: "{{ network_name }}"
     volumes:
-      - "{{ volume_base_path }}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
-      - "{{ volume_base_path }}/prometheus/targets:/etc/prometheus/targets:ro"
-      - "{{ volume_base_path }}/prometheus/rules:/etc/prometheus/rules:ro"
+      - "{{ volume_base_path }}/prometheus:/etc/prometheus:ro"
       - "{{ volume_base_path }}/prometheus/data:/prometheus"
     ports:
       - "{{ ports.prometheus }}:9090"

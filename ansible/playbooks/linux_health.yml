@@ -1,0 +1,36 @@
+---
+- name: Check Debian and Ubuntu health
+  hosts: debian:ubuntu
+  gather_facts: true
+  tasks:
+    - name: Read available memory
+      ansible.builtin.command:
+        argv:
+          - awk
+          - "/^MemAvailable:/ {print $2}"
+          - /proc/meminfo
+      register: linux_memory_available
+      changed_when: false
+
+    - name: Verify supported distribution and available memory
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution in ['Debian', 'Ubuntu']
+          - ansible_facts.memtotal_mb | int > 0
+          - linux_memory_available.stdout | int > 0
+          - (linux_memory_available.stdout | int / 1024 / ansible_facts.memtotal_mb | int * 100) >= (linux_min_free_memory_percent | default(5) | float)
+        fail_msg: "Unsupported distribution or available free memory is below the configured threshold."
+
+    - name: Check mounted filesystem free space
+      ansible.builtin.assert:
+        that:
+          - (item.size_available | float / item.size_total | float * 100) >= (linux_min_free_disk_percent | default(10) | float)
+        fail_msg: "{{ item.mount }} has less than {{ linux_min_free_disk_percent | default(10) }}% free space."
+      loop: "{{ ansible_facts.mounts }}"
+      loop_control:
+        label: "{{ item.mount }}"
+      when: item.size_total | int > 0
+
+    - name: Report uptime and memory
+      ansible.builtin.debug:
+        msg: "Uptime: {{ ansible_facts.uptime_seconds }}s; available memory: {{ linux_memory_available.stdout | int // 1024 }} MiB."

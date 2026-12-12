@@ -23,7 +23,7 @@ scrape_configs:
     static_configs:
       - targets: ["node_exporter:9100"]
 
-{% for job in ['proxmox', 'esxi', 'network'] %}
+{% for job in ['proxmox', 'esxi', 'network', 'cisco', 'aruba', 'mikrotik', 'fortigate'] %}
   - job_name: snmp_{{ job }}
     metrics_path: /snmp
     params:

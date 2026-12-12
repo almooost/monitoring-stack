@@ -9,3 +9,12 @@
       ansible.builtin.include_role:
         name: prometheus
         tasks_from: config
+
+    - name: Reload Prometheus when configuration or rules changed
+      ansible.builtin.uri:
+        url: "http://localhost:{{ ports.prometheus }}/-/reload"
+        method: POST
+        status_code: 200
+      when:
+        - prometheus_config_result.changed or prometheus_rules_result.changed
+        - not ansible_check_mode

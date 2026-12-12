@@ -3,13 +3,13 @@ groups:
   - name: network
     rules:
       - alert: NetworkDeviceUnreachable
-        expr: up{job="snmp_network"} == 0
+        expr: up{job=~"snmp_(network|cisco|aruba|mikrotik|fortigate)"} == 0
         for: 5m
         labels: {severity: critical}
         annotations:
           summary: "Network device {% raw %}{{ $labels.instance }}{% endraw %} is unreachable via SNMP"
       - alert: InterfaceDown
-        expr: ifOperStatus{job="snmp_network"} == 2 and ifAdminStatus{job="snmp_network"} == 1
+        expr: ifOperStatus{job=~"snmp_(network|cisco|aruba|mikrotik|fortigate)"} == 2 and ifAdminStatus{job=~"snmp_(network|cisco|aruba|mikrotik|fortigate)"} == 1
         for: 5m
         labels: {severity: warning}
         annotations:

@@ -8,6 +8,7 @@
     - "{{ volume_base_path }}/grafana/provisioning"
     - "{{ volume_base_path }}/grafana/provisioning/dashboards"
     - "{{ volume_base_path }}/grafana/provisioning/datasources"
+    - "{{ volume_base_path }}/grafana/dashboards"
 
 - name: Create Grafana configuration
   ansible.builtin.template:
@@ -23,6 +24,19 @@
     mode: "0644"
   register: grafana_ds_result
 
+- name: Provision dashboard provider
+  ansible.builtin.copy:
+    src: dashboards.yml
+    dest: "{{ volume_base_path }}/grafana/provisioning/dashboards/dashboards.yml"
+    mode: "0644"
+  register: grafana_provider_result
+
+- name: Install local monitoring dashboard
+  ansible.builtin.copy:
+    src: local-monitoring.json
+    dest: "{{ volume_base_path }}/grafana/dashboards/local-monitoring.json"
+    mode: "0644"
+
 - name: Pull Grafana image
   community.docker.docker_image:
     name: "{{ images.grafana }}"
@@ -33,13 +47,14 @@
     name: grafana
     image: "{{ images.grafana }}"
     state: started
-    restart: "{{ grafana_config_result.changed or grafana_ds_result.changed }}"
+    restart: "{{ grafana_config_result.changed or grafana_ds_result.changed or grafana_provider_result.changed }}"
     restart_policy: "{{ docker_restart_policy }}"
     networks:
       - name: "{{ network_name }}"
     volumes:
       - "{{ volume_base_path }}/grafana/grafana.ini:/etc/grafana/grafana.ini:ro"
       - "{{ volume_base_path }}/grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "{{ volume_base_path }}/grafana/dashboards:/var/lib/grafana/dashboards:ro"
       - "{{ volume_base_path }}/grafana/data:/var/lib/grafana"
     ports:
       - "{{ ports.grafana }}:3000"

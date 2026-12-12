@@ -22,13 +22,3 @@
     mode: "0644"
   loop: "{{ prometheus_alert_rule_sets }}"
   register: prometheus_rules_result
-
-- name: Reload Prometheus when configuration changed
-  ansible.builtin.uri:
-    url: "http://localhost:{{ ports.prometheus }}/-/reload"
-    method: POST
-    status_code: 200
-  when:
-    - prometheus_config_result.changed or prometheus_targets_result.changed or prometheus_rules_result.changed
-    - not ansible_check_mode
-  failed_when: false

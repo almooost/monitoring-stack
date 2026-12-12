@@ -18,6 +18,17 @@
     - "{{ semaphore_base_path }}/config"
     - "{{ semaphore_base_path }}/tmp"
 
+- name: Allow Semaphore to write its configuration and task workspace
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "1001"
+    group: "0"
+    mode: "0700"
+  loop:
+    - "{{ semaphore_base_path }}/config"
+    - "{{ semaphore_base_path }}/tmp"
+
 - name: Create Semaphore network
   community.docker.docker_network:
     name: "{{ semaphore_network_name }}"

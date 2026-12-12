@@ -26,3 +26,21 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Less than 10% memory available on {% raw %}{{ $labels.instance }}{% endraw %}"
+      - alert: WindowsLowDiskSpace
+        expr: windows_logical_disk_free_bytes{volume!=""} / windows_logical_disk_size_bytes{volume!=""} < 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 10% disk free on {% raw %}{{ $labels.instance }}{% endraw %} {% raw %}{{ $labels.volume }}{% endraw %}"
+      - alert: WindowsLowMemory
+        expr: windows_memory_available_bytes / windows_cs_physical_memory_bytes < 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 10% memory available on {% raw %}{{ $labels.instance }}{% endraw %}"
+      - alert: WindowsHighCpuUsage
+        expr: 100 - (avg by (instance) (rate(windows_cpu_time_total{mode="idle"}[5m])) * 100) > 90
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU above 90% on {% raw %}{{ $labels.instance }}{% endraw %}"

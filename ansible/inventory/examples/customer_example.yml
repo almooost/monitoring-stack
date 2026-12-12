@@ -26,6 +26,14 @@ all:
 
           proxmox_targets:
             - { target: 192.168.1.10, labels: { site: main } }
+          cisco_targets:
+            - { target: 192.168.1.40, labels: { site: main } }
+          aruba_targets:
+            - { target: 192.168.1.41, labels: { site: main } }
+          mikrotik_targets:
+            - { target: 192.168.1.42, labels: { site: main } }
+          fortigate_targets:
+            - { target: 192.168.1.43, labels: { site: main } }
           linux_vm_targets:
             - { target: "192.168.1.21:9100", labels: { role: app } }
           windows_vm_targets:
@@ -43,11 +51,21 @@ all:
       hosts:
         pve1:
           ansible_host: 192.168.1.10
+          proxmox_node_name: pve1
+          proxmox_check_guests:
+            - { type: qemu, vmid: 100 }
+            - { type: lxc, vmid: 101 }
 
     debian:
       hosts:
         app01:
           ansible_host: 192.168.1.21
+          ansible_user: ansible
+
+    ubuntu:
+      hosts:
+        ubuntu01:
+          ansible_host: 192.168.1.22
           ansible_user: ansible
 
     windows:

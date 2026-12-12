@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Semaphore UI role and playbook (`deploy_semaphore.yml`)
-- Playbooks for Proxmox snapshots, Debian base setup and Windows updates
+- Read-only Proxmox backup/snapshot, Debian/Ubuntu and Windows health checks
+- IF-MIB target profiles for Cisco, Aruba, MikroTik and Fortigate devices
+- A provisioned Grafana dashboard for browsing local Prometheus metrics
 - `requirements.yml` for required Ansible collections
 - Missing Jinja2 templates for Prometheus, targets, alert rules, Alertmanager, Grafana, SNMP, Blackbox and vmagent
 

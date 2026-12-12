@@ -1,27 +1,11 @@
 ---
-- name: Update Prometheus configuration
-  hosts: all
-  gather_facts: no
-  become: yes
+- name: Update Prometheus configuration, targets and alert rules
+  hosts: monitoring_stack
+  gather_facts: false
+  become: true
 
   tasks:
-    - name: Generate Prometheus config from template
-      template:
-        src: prometheus.yml.j2
-        dest: "{{ volume_base_path }}/prometheus/prometheus.yml"
-        owner: root
-        group: root
-        mode: '0644'
-        backup: yes
-      register: prom_config_result
-
-    - name: Reload Prometheus configuration
-      docker_container:
+    - name: Render configuration and reload Prometheus
+      ansible.builtin.include_role:
         name: prometheus
-        restart: yes
-      when: prom_config_result.changed
-
-    - name: Display reload result
-      debug:
-        msg: "Prometheus configuration updated and reloaded"
-      when: prom_config_result.changed
+        tasks_from: config

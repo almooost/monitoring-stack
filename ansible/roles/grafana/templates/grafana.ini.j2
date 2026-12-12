@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[server]
+http_port = 3000
+
+[security]
+allow_embedding = false
+
+[users]
+allow_sign_up = {{ grafana.users_allow_sign_up }}
+
+[auth.anonymous]
+enabled = {{ grafana.auth_anonymous_enabled }}
+
+[log]
+level = {{ grafana.log_level }}

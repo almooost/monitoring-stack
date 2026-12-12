@@ -1,0 +1,31 @@
+---
+# Install Windows updates. Override via Semaphore survey vars:
+#   win_update_categories, win_update_reboot (bool), win_update_serial
+- name: Windows Server updates
+  hosts: windows
+  gather_facts: false
+  serial: "{{ win_update_serial | default(1) }}"
+
+  vars:
+    win_update_categories:
+      - SecurityUpdates
+      - CriticalUpdates
+      - UpdateRollups
+    win_update_reboot: true
+    win_update_reject_list: []
+
+  tasks:
+    - name: Install updates
+      ansible.windows.win_updates:
+        category_names: "{{ win_update_categories }}"
+        reject_list: "{{ win_update_reject_list }}"
+        reboot: "{{ win_update_reboot }}"
+        reboot_timeout: 3600
+        state: installed
+      register: win_update_result
+
+    - name: Report result
+      ansible.builtin.debug:
+        msg: >-
+          {{ win_update_result.installed_update_count | default(0) }} update(s) installed,
+          reboot required: {{ win_update_result.reboot_required | default(false) }}

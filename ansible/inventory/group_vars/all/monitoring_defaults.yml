@@ -9,7 +9,7 @@ prometheus:
   retention_size: 50GB
   external_labels:
     cluster: "{{ customer_name | default('default') }}"
-    environment: "{{ environment | default('production') }}"
+    environment: "{{ monitoring_environment | default('production') }}"
 
 alertmanager:
   resolve_timeout: 5m

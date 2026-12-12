@@ -1,0 +1,8 @@
+---
+- name: Debian base setup
+  hosts: debian
+  gather_facts: true
+  become: true
+
+  roles:
+    - debian_base

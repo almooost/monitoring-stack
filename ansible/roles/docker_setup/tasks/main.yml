@@ -1,47 +1,55 @@
 ---
-- name: Install Docker and Docker Compose
-  apt:
+- name: Install Docker engine and Python Docker bindings
+  ansible.builtin.apt:
     name:
       - docker.io
-      - docker-compose
       - python3-docker
     state: present
-    update_cache: yes
+    update_cache: true
+    cache_valid_time: 3600
 
 - name: Enable Docker service
-  systemd:
+  ansible.builtin.systemd:
     name: docker
-    enabled: yes
+    enabled: true
     state: started
 
 - name: Create monitoring directories
-  file:
+  ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: '0755'
+    mode: "0755"
   loop:
     - "{{ volume_base_path }}"
     - "{{ volume_base_path }}/prometheus"
     - "{{ volume_base_path }}/prometheus/data"
     - "{{ volume_base_path }}/prometheus/targets"
     - "{{ volume_base_path }}/prometheus/rules"
+    - "{{ volume_base_path }}/grafana"
     - "{{ volume_base_path }}/grafana/data"
     - "{{ volume_base_path }}/grafana/provisioning"
+    - "{{ volume_base_path }}/alertmanager"
     - "{{ volume_base_path }}/alertmanager/data"
+    - "{{ volume_base_path }}/vmagent"
     - "{{ volume_base_path }}/vmagent/data"
     - "{{ volume_base_path }}/certs"
 
+# Container runtime users: prometheus/alertmanager run as nobody (65534), grafana as 472
+- name: Set ownership of data directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.uid }}"
+    group: "{{ item.uid }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ volume_base_path }}/prometheus/data", uid: 65534 }
+    - { path: "{{ volume_base_path }}/alertmanager/data", uid: 65534 }
+    - { path: "{{ volume_base_path }}/grafana/data", uid: 472 }
+
 - name: Create Docker network
-  docker_network:
+  community.docker.docker_network:
     name: "{{ network_name }}"
     driver: "{{ network_driver }}"
     ipam_config:
       - subnet: "{{ internal_network }}"
-
-- name: Generate docker-compose.yml from template
-  template:
-    src: docker-compose.yml.j2
-    dest: "{{ volume_base_path }}/docker-compose.yml"
-    owner: root
-    group: root
-    mode: '0644'

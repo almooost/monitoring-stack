@@ -1,0 +1,9 @@
+---
+- name: Deploy Semaphore UI for Ansible
+  hosts: semaphore
+  gather_facts: true
+  become: true
+
+  roles:
+    - docker_setup
+    - semaphore

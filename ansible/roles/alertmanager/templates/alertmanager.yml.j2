@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+global:
+  resolve_timeout: {{ alertmanager.resolve_timeout }}
+{% if alertmanager_smtp_server is defined %}
+  smtp_smarthost: "{{ alertmanager_smtp_server }}:587"
+  smtp_from: "{{ alertmanager_email_from | default('monitoring@localhost') }}"
+{% endif %}
+
+route:
+  receiver: default
+  group_by: [alertname, instance]
+  group_wait: {{ alertmanager.group_wait }}
+  group_interval: {{ alertmanager.group_interval }}
+  repeat_interval: {{ alertmanager.repeat_interval }}
+
+receivers:
+  - name: default
+{% if alertmanager_slack_webhook | default('') %}
+    slack_configs:
+      - api_url: "{{ alertmanager_slack_webhook }}"
+        send_resolved: true
+{% endif %}
+{% if alertmanager_email_to is defined and alertmanager_smtp_server is defined %}
+    email_configs:
+      - to: "{{ alertmanager_email_to }}"
+        send_resolved: true
+{% endif %}

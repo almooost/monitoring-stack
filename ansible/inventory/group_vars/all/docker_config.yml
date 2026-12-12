@@ -2,8 +2,17 @@
 # Docker configuration defaults
 # Customizable per customer via inventory
 
-docker_version: "24.0"
-docker_compose_version: "2.20.0"
+# Pinned container images (bump deliberately, never use :latest)
+images:
+  prometheus: "prom/prometheus:v3.5.0"
+  alertmanager: "prom/alertmanager:v0.28.1"
+  grafana: "grafana/grafana:12.1.1"
+  node_exporter: "prom/node-exporter:v1.9.1"
+  snmp_exporter: "prom/snmp-exporter:v0.29.0"
+  blackbox_exporter: "prom/blackbox-exporter:v0.27.0"
+  vmagent: "victoriametrics/vmagent:v1.122.0"
+  semaphore: "semaphoreui/semaphore:v2.16.18"
+  semaphore_db: "postgres:17-alpine"
 
 # Container restart policies
 docker_restart_policy: unless-stopped

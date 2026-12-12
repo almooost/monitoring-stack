@@ -1,0 +1,8 @@
+---
+# WinRM connection settings; credentials come from the inventory/Semaphore vault
+ansible_connection: winrm
+ansible_winrm_transport: ntlm
+ansible_winrm_server_cert_validation: ignore
+ansible_port: 5986
+ansible_user: "{{ vault_windows_user | default('Administrator') }}"
+ansible_password: "{{ vault_windows_password }}"

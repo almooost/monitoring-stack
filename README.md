@@ -83,9 +83,8 @@ A production-ready monitoring infrastructure for distributed customer environmen
 ### Prerequisites
 
 - Debian 13 Linux server
-- Docker and Docker Compose installed
-- Ansible 2.10+
-- Python 3.8+
+- Ansible 2.17+ (`ansible-galaxy collection install -r ansible/requirements.yml`)
+- Python 3.10+ (and `pywinrm` for Windows hosts)
 
 ### 1. Clone Repository
 
@@ -101,10 +100,11 @@ cp ansible/inventory/examples/customer_example.yml ansible/inventory/customers/c
 # Edit with your customer details
 ```
 
-### 3. Deploy Monitoring Stack
+### 3. Install collections and deploy the monitoring stack
 
 ```bash
 cd ansible
+ansible-galaxy collection install -r requirements.yml
 ansible-playbook playbooks/deploy_monitoring_stack.yml \
   -i inventory/customers/customer_a.yml
 ```
@@ -202,6 +202,20 @@ monitoring-stack/
     ├── dashboard_network.json
     └── snmp_discovery.sh
 ```
+
+## Ansible Automation with Semaphore
+
+Semaphore (web UI for Ansible) is deployed with `playbooks/deploy_semaphore.yml` and runs every playbook below. See [semaphore/README.md](semaphore/README.md).
+
+| Playbook | Inventory group | Purpose |
+|---|---|---|
+| `deploy_monitoring_stack.yml` | `monitoring_stack` | Deploy/refresh the monitoring stack (pinned image versions in `group_vars/all/docker_config.yml`) |
+| `update_prometheus_config.yml` | `monitoring_stack` | Re-render config, targets and alert rules; hot reload Prometheus |
+| `health_check.yml` | `monitoring_stack` | Verify containers and health endpoints |
+| `deploy_semaphore.yml` | `semaphore` | Semaphore + PostgreSQL |
+| `proxmox_snapshot.yml` | `proxmox_hosts` | Create/rollback/remove VM snapshots via the Proxmox API |
+| `debian_setup.yml` | `debian` | Base setup: updates, packages, chrony, unattended upgrades, SSH hardening |
+| `windows_updates.yml` | `windows` | Windows Server updates over WinRM |
 
 ## Documentation
 

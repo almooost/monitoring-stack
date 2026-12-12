@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+auths:
+  {{ snmp_exporter_auth_name | default('customer_v3') }}:
+    version: 3
+    security_level: authPriv
+    username: "{{ snmp_username }}"
+    auth_protocol: {{ snmp_auth_protocol | default('SHA') }}
+    password: "{{ snmp_auth_passphrase }}"
+    priv_protocol: {{ snmp_priv_protocol | default('AES') }}
+    priv_password: "{{ snmp_priv_passphrase }}"

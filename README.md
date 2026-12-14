@@ -28,6 +28,22 @@ the images deliberately. Grafana's initial password must be overridden with
 relying on notifications; federation of alert metrics is not itself an alert
 notification service.
 
+### Forward alerts and annotations to the hub
+
+After the hub has a distinct customer credential and username mapping, set
+`hub_alert_webhook_url` to `https://<hub>/api/v1/alerts` and configure
+`hub_alert_webhook_username` and `hub_alert_webhook_password` from Vault.
+The inventory example shows the variables. Redeploy Alertmanager; the optional
+webhook forwards firing and resolved alerts with annotations alongside the
+existing local notification route. Customer Alertmanager silences and
+inhibitions apply before forwarding. Use a certificate trusted by the
+customer host and test delivery and resolution end-to-end.
+
+The webhook retries failures but does not provide durable delivery during a
+long outage. Treat alert annotations as potentially sensitive. The hub's
+separate metrics receiver still accepts sender-controlled customer labels;
+customer credentials do not provide full tenant isolation.
+
 ## Monitoring targets
 
 The example inventory defines separate `cisco_targets`, `aruba_targets`,

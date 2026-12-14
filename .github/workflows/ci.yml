@@ -1,0 +1,16 @@
+name: Validate monitoring configuration
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'ansible-core>=2.16,<2.20' PyYAML
+      - run: python -m unittest discover -s tests -v

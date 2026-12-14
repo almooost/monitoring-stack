@@ -15,6 +15,11 @@ all:
           vmagent_http_auth_username: "{{ vault_vmagent_username }}"
           vmagent_http_auth_password: "{{ vault_vmagent_password }}"
 
+          # Enable only after the hub's customer credential mapping is configured.
+          # hub_alert_webhook_url: "https://monitoring.example.com/api/v1/alerts"
+          # hub_alert_webhook_username: "{{ vault_vmagent_username }}"
+          # hub_alert_webhook_password: "{{ vault_vmagent_password }}"
+
           alertmanager_slack_webhook: "{{ vault_alertmanager_slack_webhook | default('') }}"
           alertmanager_email_to: ops@customer.example
           alertmanager_email_from: monitoring@customer.example

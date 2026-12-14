@@ -12,6 +12,13 @@ route:
   group_wait: {{ alertmanager.group_wait }}
   group_interval: {{ alertmanager.group_interval }}
   repeat_interval: {{ alertmanager.repeat_interval }}
+{% if hub_alert_webhook_url | default('') %}
+  routes:
+    - receiver: monitoring-hub
+      continue: true
+      repeat_interval: 2m
+    - receiver: default
+{% endif %}
 
 receivers:
   - name: default
@@ -24,4 +31,14 @@ receivers:
     email_configs:
       - to: "{{ alertmanager_email_to }}"
         send_resolved: true
+{% endif %}
+{% if hub_alert_webhook_url | default('') %}
+  - name: monitoring-hub
+    webhook_configs:
+      - url: {{ hub_alert_webhook_url | to_json }}
+        send_resolved: true
+        http_config:
+          basic_auth:
+            username: {{ hub_alert_webhook_username | to_json }}
+            password: {{ hub_alert_webhook_password | to_json }}
 {% endif %}

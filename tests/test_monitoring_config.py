@@ -14,6 +14,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MonitoringConfigTest(unittest.TestCase):
+    def test_hub_webhook_is_optional_and_preserves_local_notifications(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp)
+                variables = {
+                    "alertmanager": {"resolve_timeout": "5m", "group_wait": "10s",
+                                     "group_interval": "10s", "repeat_interval": "12h"},
+                    "alertmanager_email_to": "ops@example.com",
+                    "alertmanager_smtp_server": "smtp.example.com",
+                }
+                if enabled:
+                    variables.update(hub_alert_webhook_url="https://hub.example.com/api/v1/alerts",
+                                     hub_alert_webhook_username="alpha", hub_alert_webhook_password='a"password')
+                (path / "vars.json").write_text(json.dumps(variables))
+                (path / "render.yml").write_text(
+                    "- hosts: all\n  gather_facts: false\n  tasks:\n"
+                    "    - ansible.builtin.template:\n"
+                    f"        src: {ROOT}/ansible/roles/alertmanager/templates/alertmanager.yml.j2\n"
+                    f"        dest: {path}/alertmanager.yml\n"
+                )
+                result = subprocess.run(
+                    ["ansible-playbook", "-i", "localhost,", "-c", "local", str(path / "render.yml"),
+                     "-e", f"@{path / 'vars.json'}"],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                config = yaml.safe_load((path / "alertmanager.yml").read_text())
+                receivers = {receiver["name"]: receiver for receiver in config["receivers"]}
+                self.assertEqual(receivers["default"]["email_configs"][0]["to"], "ops@example.com")
+                self.assertEqual("monitoring-hub" in receivers, enabled)
+                if enabled:
+                    webhook = receivers["monitoring-hub"]["webhook_configs"][0]
+                    self.assertTrue(webhook["send_resolved"])
+                    self.assertEqual(webhook["http_config"]["basic_auth"]["password"], 'a"password')
+                    self.assertTrue(config["route"]["routes"][0]["continue"])
+                    self.assertEqual(config["route"]["routes"][0]["repeat_interval"], "2m")
+
     def test_device_targets_render_and_match_scrape_jobs(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
